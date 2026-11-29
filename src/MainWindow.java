@@ -1,26 +1,40 @@
 import javax.swing.*;
 import java.awt.*;
+import java.util.ArrayList;
 
 public class MainWindow extends JFrame {
-
-    // Interface components
     private JTextField gameInput;
     private JButton addButton;
     private JButton randomButton;
 
+    // Displayed game list
+    private DefaultListModel<String> gameListModel;
+    private JList<String> gameList;
+
+    // Internal game list
+    private ArrayList<String> games = new ArrayList<>();
+
     public MainWindow() {
         setTitle("Backlog Roulette");
-        setSize(500, 300);
+        setSize(500, 400);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
         JPanel mainPanel = new JPanel();
         mainPanel.setLayout(new BorderLayout(10, 10));
         mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-
         
         JLabel titleLabel = new JLabel("Backlog Roulette", SwingConstants.CENTER);
         titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
+
+        gameListModel = new DefaultListModel<>();
+        gameList = new JList<>(gameListModel);
+
+        // Allow only one game to be selected at a time.
+        gameList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
+        // Add scrolling automatically when the backlog becomes longer than the visible area.
+        JScrollPane scrollPane = new JScrollPane(gameList);
 
         // FlowLayout to prevent boxes from stretching to fill the entire panel
         JPanel inputPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 5, 5));
@@ -30,13 +44,34 @@ public class MainWindow extends JFrame {
 
         addButton = new JButton("Add");
 
-        inputPanel.add(gameInput, BorderLayout.CENTER);
-        inputPanel.add(addButton, BorderLayout.EAST);
+        addButton.addActionListener(e -> {
+            String gameTitle = gameInput.getText().trim();
+
+            // Ignore empty and duplicate entries
+            if (gameTitle.isEmpty() || games.contains(gameTitle)) {
+                return;
+            }
+
+            games.add(gameTitle);
+            gameListModel.addElement(gameTitle);
+
+            // Clear the field after a successful addition to make input quicker
+            gameInput.setText("");
+        });
+
+        inputPanel.add(gameInput);
+        inputPanel.add(addButton);
 
         randomButton = new JButton("Select Random Game");
 
+        // Groups the input controls and backlog together in the center of the window.
+        JPanel contentPanel = new JPanel(new BorderLayout(10, 10));
+
+        contentPanel.add(inputPanel, BorderLayout.NORTH);
+        contentPanel.add(scrollPane, BorderLayout.CENTER);
+
         mainPanel.add(titleLabel, BorderLayout.NORTH);
-        mainPanel.add(inputPanel, BorderLayout.CENTER);
+        mainPanel.add(contentPanel, BorderLayout.CENTER);
         mainPanel.add(randomButton, BorderLayout.SOUTH);
 
         add(mainPanel);
