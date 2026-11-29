@@ -6,6 +6,7 @@ public class MainWindow extends JFrame {
     private JTextField gameInput;
     private JButton addButton;
     private JButton randomButton;
+    private JButton removeButton;
 
     // Displayed game list
     private DefaultListModel<String> gameListModel;
@@ -16,7 +17,7 @@ public class MainWindow extends JFrame {
 
     public MainWindow() {
         setTitle("Backlog Roulette");
-        setSize(500, 400);
+        setSize(650, 400);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -59,8 +60,23 @@ public class MainWindow extends JFrame {
             gameInput.setText("");
         });
 
+        removeButton = new JButton("Remove Selected");
+
+        removeButton.addActionListener(e -> {
+            int selectedIndex = gameList.getSelectedIndex();
+
+            // Do nothing if the user hasn't selected a game.
+            if (selectedIndex == -1) {
+                return;
+            }
+
+            games.remove(selectedIndex);
+            gameListModel.remove(selectedIndex);
+        });
+
         inputPanel.add(gameInput);
         inputPanel.add(addButton);
+        inputPanel.add(removeButton);
 
         randomButton = new JButton("Select Random Game");
 
