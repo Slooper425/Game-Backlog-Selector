@@ -68,6 +68,10 @@ java -cp "bin:lib/*" Main
 
 Once the project is running, input your games, such as "Hades", "Hollow Knight", "Risk of Rain 2", or whatever you want. Then, press Select Random Game to get a random game from your list.
 
+## Demo
+
+[https://www.youtube.com/watch?v=mUIAKrmSe_Q](url)
+
 ## Author
 
 Sahil Tallapaneni
