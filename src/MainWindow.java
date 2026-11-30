@@ -1,20 +1,20 @@
+
 import javax.swing.*;
 import java.awt.*;
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 public class MainWindow extends JFrame {
+
     private JTextField gameInput;
     private JButton addButton;
-    private JButton randomButton;
     private JButton removeButton;
+    private JButton randomButton;
 
-    // Displayed game list
     private DefaultListModel<String> gameListModel;
     private JList<String> gameList;
-
-    // Internal game list
-    private ArrayList<String> games = new ArrayList<>();
 
     public MainWindow() {
         setTitle("Backlog Roulette");
@@ -25,19 +25,20 @@ public class MainWindow extends JFrame {
         JPanel mainPanel = new JPanel();
         mainPanel.setLayout(new BorderLayout(10, 10));
         mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-        
+
         JLabel titleLabel = new JLabel("Backlog Roulette", SwingConstants.CENTER);
         titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
 
         gameListModel = new DefaultListModel<>();
         gameList = new JList<>(gameListModel);
 
-        // Allow only one game to be selected at a time.
+        loadGames();
+
         gameList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
+        // The scroll pane prevents a large backlog from extending beyond the window.
         JScrollPane scrollPane = new JScrollPane(gameList);
 
-        // FlowLayout to prevent boxes from stretching to fill the entire panel
         JPanel inputPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 5, 5));
 
         gameInput = new JTextField(25);
@@ -48,15 +49,31 @@ public class MainWindow extends JFrame {
         addButton.addActionListener(e -> {
             String gameTitle = gameInput.getText().trim();
 
-            // Ignore empty and duplicate entries
-            if (gameTitle.isEmpty() || games.contains(gameTitle)) {
+            // Ignore empty input so the backlog doesn't contain blank entries
+            if (gameTitle.isEmpty()) {
                 return;
             }
 
-            games.add(gameTitle);
-            gameListModel.addElement(gameTitle);
+            // Check whether the game is already in the backlog
+            for (int i = 0; i < gameListModel.getSize(); i++) {
+                String existingGame = gameListModel.getElementAt(i);
 
-            // Clear the field after a successful addition to make input quicker
+                // Ignore capitalization differences when checking for duplicates.
+                if (existingGame.equalsIgnoreCase(gameTitle)) {
+                    JOptionPane.showMessageDialog(
+                        this,
+                        "This game is already in your backlog!",
+                        "Duplicate Game",
+                        JOptionPane.WARNING_MESSAGE
+                    );
+
+                    return;
+                }
+            }
+
+            gameListModel.addElement(gameTitle);
+            saveGames();
+
             gameInput.setText("");
         });
 
@@ -70,8 +87,8 @@ public class MainWindow extends JFrame {
                 return;
             }
 
-            games.remove(selectedIndex);
             gameListModel.remove(selectedIndex);
+            saveGames();
         });
 
         inputPanel.add(gameInput);
@@ -82,7 +99,7 @@ public class MainWindow extends JFrame {
 
         randomButton.addActionListener(e -> {
             // Prevent random selection when the backlog is empty.
-            if (games.isEmpty()) {
+            if (gameListModel.isEmpty()) {
                 JOptionPane.showMessageDialog(
                     this,
                     "Your backlog is empty! Add some games first.",
@@ -92,10 +109,9 @@ public class MainWindow extends JFrame {
                 return;
             }
 
-            Random random = new Random();
-            int randomIndex = random.nextInt(games.size());
+            int randomIndex = new Random().nextInt(gameListModel.getSize());
 
-            String selectedGame = games.get(randomIndex);
+            String selectedGame = gameListModel.getElementAt(randomIndex);
 
             JOptionPane.showMessageDialog(
                 this,
@@ -105,7 +121,6 @@ public class MainWindow extends JFrame {
             );
         });
 
-        // Groups the input controls and backlog together in the center of the window.
         JPanel contentPanel = new JPanel(new BorderLayout(10, 10));
 
         contentPanel.add(inputPanel, BorderLayout.NORTH);
@@ -116,5 +131,47 @@ public class MainWindow extends JFrame {
         mainPanel.add(randomButton, BorderLayout.SOUTH);
 
         add(mainPanel);
+    }
+
+    private void loadGames() {
+        try {
+            List<String> savedGames = GameStorage.loadGames();
+
+            for (String game : savedGames) {
+                // Ignore invalid entries to prevent adding blank items to the backlog.
+                if (game != null && !game.isBlank()) {
+                    gameListModel.addElement(game);
+                }
+            }
+
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(
+                this,
+                "Could not load your saved games:\n" + e.getMessage(),
+                "Loading Error",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    private void saveGames() {
+        List<String> games = new ArrayList<>();
+
+        // Create a regular list from the Swing model for Gson to serialize.
+        for (int i = 0; i < gameListModel.getSize(); i++) {
+            games.add(gameListModel.getElementAt(i));
+        }
+
+        try {
+            GameStorage.saveGames(games);
+
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(
+                this,
+                "Could not save your games:\n" + e.getMessage(),
+                "Saving Error",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
     }
 }
