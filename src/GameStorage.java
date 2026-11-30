@@ -22,24 +22,24 @@ public class GameStorage {
             .setPrettyPrinting()
             .create();
 
-    public static void saveGames(List<String> games) throws IOException {
+    public static void saveGames(List<Game> games) throws IOException {
         String json = gson.toJson(games);
 
         Files.writeString(SAVE_FILE, json, StandardCharsets.UTF_8);
     }
 
-    public static List<String> loadGames() throws IOException {
+    public static List<Game> loadGames() throws IOException {
         if (!Files.exists(SAVE_FILE)) {
             return new ArrayList<>();
         }
 
-        // Gson needs the generic List<String> type so it knows what to deserialize.
-        Type listType = new TypeToken<List<String>>() {}.getType();
+        // Tell Gson to deserialize a list of Game objects.
+        Type listType = new TypeToken<List<Game>>() {}.getType();
 
         try {
             String json = Files.readString(SAVE_FILE, StandardCharsets.UTF_8);
 
-            List<String> games = gson.fromJson(json, listType);
+            List<Game> games = gson.fromJson(json, listType);
 
             // An empty JSON file or JSON null should result in an empty backlog.
             return games == null ? new ArrayList<>() : games;

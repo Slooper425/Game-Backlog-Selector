@@ -13,8 +13,8 @@ public class MainWindow extends JFrame {
     private JButton removeButton;
     private JButton randomButton;
 
-    private DefaultListModel<String> gameListModel;
-    private JList<String> gameList;
+    private DefaultListModel<Game> gameListModel;
+    private JList<Game> gameList;
 
     public MainWindow() {
         setTitle("Backlog Roulette");
@@ -56,10 +56,10 @@ public class MainWindow extends JFrame {
 
             // Check whether the game is already in the backlog
             for (int i = 0; i < gameListModel.getSize(); i++) {
-                String existingGame = gameListModel.getElementAt(i);
+                Game existingGame = gameListModel.getElementAt(i);
 
                 // Ignore capitalization differences when checking for duplicates.
-                if (existingGame.equalsIgnoreCase(gameTitle)) {
+                if (existingGame.getTitle().equalsIgnoreCase(gameTitle)) {
                     JOptionPane.showMessageDialog(
                         this,
                         "This game is already in your backlog!",
@@ -71,7 +71,7 @@ public class MainWindow extends JFrame {
                 }
             }
 
-            gameListModel.addElement(gameTitle);
+            gameListModel.addElement(new Game(gameTitle, Game.Category.BACKLOG));
             saveGames();
 
             gameInput.setText("");
@@ -111,7 +111,7 @@ public class MainWindow extends JFrame {
 
             int randomIndex = new Random().nextInt(gameListModel.getSize());
 
-            String selectedGame = gameListModel.getElementAt(randomIndex);
+            Game selectedGame = gameListModel.getElementAt(randomIndex);
 
             JOptionPane.showMessageDialog(
                 this,
@@ -135,11 +135,16 @@ public class MainWindow extends JFrame {
 
     private void loadGames() {
         try {
-            List<String> savedGames = GameStorage.loadGames();
+            List<Game> savedGames = GameStorage.loadGames();
 
-            for (String game : savedGames) {
-                // Ignore invalid entries to prevent adding blank items to the backlog.
-                if (game != null && !game.isBlank()) {
+            for (Game game : savedGames) {
+
+                // Ignore invalid entries
+                if (game != null &&
+                    game.getTitle() != null &&
+                    !game.getTitle().isBlank() &&
+                    game.getCategory() != null) {
+
                     gameListModel.addElement(game);
                 }
             }
@@ -155,9 +160,9 @@ public class MainWindow extends JFrame {
     }
 
     private void saveGames() {
-        List<String> games = new ArrayList<>();
+        List<Game> games = new ArrayList<>();
 
-        // Create a regular list from the Swing model for Gson to serialize.
+        // Copy the games from the Swing model into a regular Java list.
         for (int i = 0; i < gameListModel.getSize(); i++) {
             games.add(gameListModel.getElementAt(i));
         }
