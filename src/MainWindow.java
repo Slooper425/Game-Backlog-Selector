@@ -14,8 +14,13 @@ public class MainWindow extends JFrame {
     private JButton randomButton;
     private JComboBox<Game.Category> categorySelector;
     private JButton changeCategoryButton;
+    private JComboBox<String> filterSelector;
 
     private DefaultListModel<Game> gameListModel;
+
+    // Stores only the games currently visible in the interface.
+    private DefaultListModel<Game> filteredGameListModel;
+
     private JList<Game> gameList;
 
     public MainWindow() {
@@ -32,7 +37,8 @@ public class MainWindow extends JFrame {
         titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
 
         gameListModel = new DefaultListModel<>();
-        gameList = new JList<>(gameListModel);
+        filteredGameListModel = new DefaultListModel<>();
+        gameList = new JList<>(filteredGameListModel);
         // Use custom ListCellRenderer to display the game category next to the game
         gameList.setCellRenderer(new GameListRenderer());
 
@@ -51,6 +57,15 @@ public class MainWindow extends JFrame {
         categorySelector = new JComboBox<>(Game.Category.values());
         // default the category to BACKLOG
         categorySelector.setSelectedItem(Game.Category.BACKLOG);
+
+        filterSelector = new JComboBox<>(new String[] {
+            "All Games",
+            "Backlog",
+            "Playing",
+            "Completed"
+        });
+
+        filterSelector.addActionListener(e -> filterGames());
 
         addButton = new JButton("Add");
 
@@ -80,6 +95,7 @@ public class MainWindow extends JFrame {
             }
 
             gameListModel.addElement(new Game(gameTitle, (Game.Category) categorySelector.getSelectedItem()));
+            filterGames();
             saveGames();
 
             gameInput.setText("");
@@ -88,14 +104,16 @@ public class MainWindow extends JFrame {
         removeButton = new JButton("Remove Selected");
 
         removeButton.addActionListener(e -> {
-            int selectedIndex = gameList.getSelectedIndex();
+            // Selected value instead of index to ensure go from the filtered list to the main one
+            Game selectedGame = gameList.getSelectedValue();
 
-            // Do nothing if the user hasn't selected a game.
-            if (selectedIndex == -1) {
+            if (selectedGame == null) {
                 return;
             }
 
-            gameListModel.remove(selectedIndex);
+            gameListModel.removeElement(selectedGame);
+
+            filterGames();
             saveGames();
         });
 
@@ -134,10 +152,8 @@ public class MainWindow extends JFrame {
             }
 
             selectedGame.setCategory(newCategory);
-
-            // Refresh the list so any future category-based display changes appear
-            gameListModel.setElementAt(selectedGame, selectedIndex);
-
+            
+            filterGames();  
             saveGames();
         });
 
@@ -175,14 +191,29 @@ public class MainWindow extends JFrame {
 
         JPanel contentPanel = new JPanel(new BorderLayout(10, 10));
 
+        JPanel filterPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+
+        filterPanel.add(new JLabel("Filter by category:"));
+        filterPanel.add(filterSelector);
+        
+        // Use listPanel to organize the panels properly and keep the filter above the list
+        JPanel listPanel = new JPanel(new BorderLayout(5, 5));
+
+        listPanel.add(filterPanel, BorderLayout.NORTH);
+        listPanel.add(scrollPane, BorderLayout.CENTER);
+
         contentPanel.add(inputPanel, BorderLayout.NORTH);
-        contentPanel.add(scrollPane, BorderLayout.CENTER);
+        contentPanel.add(listPanel, BorderLayout.CENTER);
 
         mainPanel.add(titleLabel, BorderLayout.NORTH);
         mainPanel.add(contentPanel, BorderLayout.CENTER);
         mainPanel.add(randomButton, BorderLayout.SOUTH);
+        
+        // Filter games after everything initializes to ensure proper ordering
+        filterGames();
 
         add(mainPanel);
+        
     }
 
     private void loadGames() {
@@ -229,6 +260,26 @@ public class MainWindow extends JFrame {
                 "Saving Error",
                 JOptionPane.ERROR_MESSAGE
             );
+        }
+    }
+
+    private void filterGames() {
+        filteredGameListModel.clear();
+
+        String selectedFilter = (String) filterSelector.getSelectedItem();
+
+        for (int i = 0; i < gameListModel.getSize(); i++) {
+            Game game = gameListModel.getElementAt(i);
+
+            // Show every game when the All Games option is selected.
+            if (selectedFilter.equals("All Games")) {
+                filteredGameListModel.addElement(game);
+            }
+
+            // Otherwise, only show games matching the selected category.
+            else if (game.getCategory().toString().equals(selectedFilter)) {
+                filteredGameListModel.addElement(game);
+            }
         }
     }
 }
