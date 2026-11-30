@@ -4,7 +4,13 @@ public class Game {
     public enum Category {
         BACKLOG,
         PLAYING,
-        COMPLETED
+        COMPLETED;
+
+        @Override
+        public String toString() {
+            String name = name().toLowerCase();
+            return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+        }
     }
 
     private String title;

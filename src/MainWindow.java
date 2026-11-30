@@ -12,13 +12,15 @@ public class MainWindow extends JFrame {
     private JButton addButton;
     private JButton removeButton;
     private JButton randomButton;
+    private JComboBox<Game.Category> categorySelector;
+    private JButton changeCategoryButton;
 
     private DefaultListModel<Game> gameListModel;
     private JList<Game> gameList;
 
     public MainWindow() {
         setTitle("Backlog Roulette");
-        setSize(650, 400);
+        setSize(750, 400);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -31,6 +33,8 @@ public class MainWindow extends JFrame {
 
         gameListModel = new DefaultListModel<>();
         gameList = new JList<>(gameListModel);
+        // Use custom ListCellRenderer to display the game category next to the game
+        gameList.setCellRenderer(new GameListRenderer());
 
         loadGames();
 
@@ -43,6 +47,10 @@ public class MainWindow extends JFrame {
 
         gameInput = new JTextField(25);
         gameInput.setToolTipText("Enter a game title...");
+
+        categorySelector = new JComboBox<>(Game.Category.values());
+        // default the category to BACKLOG
+        categorySelector.setSelectedItem(Game.Category.BACKLOG);
 
         addButton = new JButton("Add");
 
@@ -71,7 +79,7 @@ public class MainWindow extends JFrame {
                 }
             }
 
-            gameListModel.addElement(new Game(gameTitle, Game.Category.BACKLOG));
+            gameListModel.addElement(new Game(gameTitle, (Game.Category) categorySelector.getSelectedItem()));
             saveGames();
 
             gameInput.setText("");
@@ -91,9 +99,53 @@ public class MainWindow extends JFrame {
             saveGames();
         });
 
+        changeCategoryButton = new JButton("Change Category");
+
+        changeCategoryButton.addActionListener(e -> {
+            int selectedIndex = gameList.getSelectedIndex();
+
+            // A category can only be changed when a game is selected.
+            if (selectedIndex == -1) {
+                JOptionPane.showMessageDialog(
+                    this,
+                    "Please select a game first.",
+                    "No Game Selected",
+                    JOptionPane.WARNING_MESSAGE
+                );
+                return;
+            }
+
+            Game selectedGame = gameListModel.getElementAt(selectedIndex);
+
+            // Let the user choose the game's new category.
+            Game.Category newCategory = (Game.Category) JOptionPane.showInputDialog(
+                this,
+                "Choose a new category for " + selectedGame.getTitle() + ":",
+                "Change Game Category",
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                Game.Category.values(),
+                selectedGame.getCategory()
+            );
+
+            // A null result means the user closed or cancelled the dialog.
+            if (newCategory == null) {
+                return;
+            }
+
+            selectedGame.setCategory(newCategory);
+
+            // Refresh the list so any future category-based display changes appear
+            gameListModel.setElementAt(selectedGame, selectedIndex);
+
+            saveGames();
+        });
+
         inputPanel.add(gameInput);
+        inputPanel.add(categorySelector);
         inputPanel.add(addButton);
         inputPanel.add(removeButton);
+        inputPanel.add(changeCategoryButton);
 
         randomButton = new JButton("Select Random Game");
 
