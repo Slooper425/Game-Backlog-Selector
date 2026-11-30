@@ -70,7 +70,7 @@ Once the project is running, input your games, such as "Hades", "Hollow Knight",
 
 ## Demo
 
-[https://www.youtube.com/watch?v=mUIAKrmSe_Q](url)
+https://www.youtube.com/watch?v=mUIAKrmSe_Q
 
 ## Author
 
