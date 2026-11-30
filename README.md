@@ -28,7 +28,7 @@ An app where you can put in all the games on your backlog, and it will randomly 
  - [x] Show the games currently in the list and allow for removal from the list
  - [x] Program the random game button to actually select a random game from the list
  - [x] Add local saving of the game list to a JSON file
- - [ ] If enough time is left, create categorization system of games
+ - [x] If enough time is left, create categorization system of games
  - [ ] If enough time is left, connect to steam API to grab cover images of entered games
  - [ ] Display the cover image of games next to their title
  - [ ] If enough time is left, connect to steam API to grab genres of games
