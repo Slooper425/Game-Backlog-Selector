@@ -1,6 +1,7 @@
 import javax.swing.*;
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Random;
 
 public class MainWindow extends JFrame {
     private JTextField gameInput;
@@ -34,7 +35,6 @@ public class MainWindow extends JFrame {
         // Allow only one game to be selected at a time.
         gameList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
-        // Add scrolling automatically when the backlog becomes longer than the visible area.
         JScrollPane scrollPane = new JScrollPane(gameList);
 
         // FlowLayout to prevent boxes from stretching to fill the entire panel
@@ -79,6 +79,31 @@ public class MainWindow extends JFrame {
         inputPanel.add(removeButton);
 
         randomButton = new JButton("Select Random Game");
+
+        randomButton.addActionListener(e -> {
+            // Prevent random selection when the backlog is empty.
+            if (games.isEmpty()) {
+                JOptionPane.showMessageDialog(
+                    this,
+                    "Your backlog is empty! Add some games first.",
+                    "No Games Available",
+                    JOptionPane.INFORMATION_MESSAGE
+                );
+                return;
+            }
+
+            Random random = new Random();
+            int randomIndex = random.nextInt(games.size());
+
+            String selectedGame = games.get(randomIndex);
+
+            JOptionPane.showMessageDialog(
+                this,
+                "Your next game is:\n\n" + selectedGame,
+                "Backlog Roulette",
+                JOptionPane.INFORMATION_MESSAGE
+            );
+        });
 
         // Groups the input controls and backlog together in the center of the window.
         JPanel contentPanel = new JPanel(new BorderLayout(10, 10));
