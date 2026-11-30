@@ -12,13 +12,22 @@ public class MainWindow extends JFrame {
     private JButton addButton;
     private JButton removeButton;
     private JButton randomButton;
+    private JComboBox<Game.Category> categorySelector;
+    private JButton changeCategoryButton;
+    private JComboBox<String> filterSelector;
 
-    private DefaultListModel<String> gameListModel;
-    private JList<String> gameList;
+    private DefaultListModel<Game> gameListModel;
+    // Stores only the games currently visible in the interface.
+    private DefaultListModel<Game> filteredGameListModel;
+    private JList<Game> gameList;
+
+    private JCheckBox backlogCheckBox;
+    private JCheckBox playingCheckBox;
+    private JCheckBox completedCheckBox;
 
     public MainWindow() {
         setTitle("Backlog Roulette");
-        setSize(650, 400);
+        setSize(750, 400);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -30,7 +39,10 @@ public class MainWindow extends JFrame {
         titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
 
         gameListModel = new DefaultListModel<>();
-        gameList = new JList<>(gameListModel);
+        filteredGameListModel = new DefaultListModel<>();
+        gameList = new JList<>(filteredGameListModel);
+        // Use custom ListCellRenderer to be able to display the game category next to the game
+        gameList.setCellRenderer(new GameListRenderer());
 
         loadGames();
 
@@ -44,6 +56,19 @@ public class MainWindow extends JFrame {
         gameInput = new JTextField(25);
         gameInput.setToolTipText("Enter a game title...");
 
+        categorySelector = new JComboBox<>(Game.Category.values());
+        // default the category to BACKLOG
+        categorySelector.setSelectedItem(Game.Category.BACKLOG);
+
+        filterSelector = new JComboBox<>(new String[] {
+            "All Games",
+            "Backlog",
+            "Playing",
+            "Completed"
+        });
+
+        filterSelector.addActionListener(e -> filterGames());
+
         addButton = new JButton("Add");
 
         addButton.addActionListener(e -> {
@@ -56,10 +81,10 @@ public class MainWindow extends JFrame {
 
             // Check whether the game is already in the backlog
             for (int i = 0; i < gameListModel.getSize(); i++) {
-                String existingGame = gameListModel.getElementAt(i);
+                Game existingGame = gameListModel.getElementAt(i);
 
                 // Ignore capitalization differences when checking for duplicates.
-                if (existingGame.equalsIgnoreCase(gameTitle)) {
+                if (existingGame.getTitle().equalsIgnoreCase(gameTitle)) {
                     JOptionPane.showMessageDialog(
                         this,
                         "This game is already in your backlog!",
@@ -71,7 +96,8 @@ public class MainWindow extends JFrame {
                 }
             }
 
-            gameListModel.addElement(gameTitle);
+            gameListModel.addElement(new Game(gameTitle, (Game.Category) categorySelector.getSelectedItem()));
+            filterGames();
             saveGames();
 
             gameInput.setText("");
@@ -80,66 +106,120 @@ public class MainWindow extends JFrame {
         removeButton = new JButton("Remove Selected");
 
         removeButton.addActionListener(e -> {
-            int selectedIndex = gameList.getSelectedIndex();
+            // Selected value instead of index to ensure go from the filtered list to the main one
+            Game selectedGame = gameList.getSelectedValue();
 
-            // Do nothing if the user hasn't selected a game.
-            if (selectedIndex == -1) {
+            if (selectedGame == null) {
                 return;
             }
 
-            gameListModel.remove(selectedIndex);
+            gameListModel.removeElement(selectedGame);
+
+            filterGames();
             saveGames();
         });
 
-        inputPanel.add(gameInput);
-        inputPanel.add(addButton);
-        inputPanel.add(removeButton);
+        changeCategoryButton = new JButton("Change Category");
 
-        randomButton = new JButton("Select Random Game");
+        changeCategoryButton.addActionListener(e -> {
+            int selectedIndex = gameList.getSelectedIndex();
 
-        randomButton.addActionListener(e -> {
-            // Prevent random selection when the backlog is empty.
-            if (gameListModel.isEmpty()) {
+            // A category can only be changed when a game is selected.
+            if (selectedIndex == -1) {
                 JOptionPane.showMessageDialog(
                     this,
-                    "Your backlog is empty! Add some games first.",
-                    "No Games Available",
-                    JOptionPane.INFORMATION_MESSAGE
+                    "Please select a game first.",
+                    "No Game Selected",
+                    JOptionPane.WARNING_MESSAGE
                 );
                 return;
             }
 
-            int randomIndex = new Random().nextInt(gameListModel.getSize());
+            Game selectedGame = gameListModel.getElementAt(selectedIndex);
 
-            String selectedGame = gameListModel.getElementAt(randomIndex);
-
-            JOptionPane.showMessageDialog(
+            // Let the user choose the game's new category.
+            Game.Category newCategory = (Game.Category) JOptionPane.showInputDialog(
                 this,
-                "Your next game is:\n\n" + selectedGame,
-                "Backlog Roulette",
-                JOptionPane.INFORMATION_MESSAGE
+                "Choose a new category for " + selectedGame.getTitle() + ":",
+                "Change Game Category",
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                Game.Category.values(),
+                selectedGame.getCategory()
             );
+
+            // A null result means the user closed or cancelled the dialog.
+            if (newCategory == null) {
+                return;
+            }
+
+            selectedGame.setCategory(newCategory);
+            
+            filterGames();  
+            saveGames();
         });
 
+        inputPanel.add(gameInput);
+        inputPanel.add(categorySelector);
+        inputPanel.add(addButton);
+        inputPanel.add(removeButton);
+        inputPanel.add(changeCategoryButton);
+
+        randomButton = new JButton("Select Random Game");
+
+        randomButton.addActionListener(e -> selectRandomGame());
+
+        backlogCheckBox = new JCheckBox("Backlog", true);
+        playingCheckBox = new JCheckBox("Playing", true);
+        completedCheckBox = new JCheckBox("Completed", true);
+        
+        JPanel randomizerPanel = new JPanel();
+        randomizerPanel.add(new JLabel("Include in random selection:"));
+        randomizerPanel.add(backlogCheckBox);
+        randomizerPanel.add(playingCheckBox);
+        randomizerPanel.add(completedCheckBox);
+
+        JPanel filterPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+
+        filterPanel.add(new JLabel("Filter by category:"));
+        filterPanel.add(filterSelector);
+        
+        // Use listPanel to organize the panels properly and keep the filter above the list
+        JPanel listPanel = new JPanel(new BorderLayout(5, 5));
+
+        listPanel.add(filterPanel, BorderLayout.NORTH);
+        listPanel.add(scrollPane, BorderLayout.CENTER);
+
+        // Use content panel as the overall organizer for the full window
         JPanel contentPanel = new JPanel(new BorderLayout(10, 10));
 
         contentPanel.add(inputPanel, BorderLayout.NORTH);
-        contentPanel.add(scrollPane, BorderLayout.CENTER);
+        contentPanel.add(listPanel, BorderLayout.CENTER);
+        contentPanel.add(randomizerPanel, BorderLayout.SOUTH);
 
         mainPanel.add(titleLabel, BorderLayout.NORTH);
         mainPanel.add(contentPanel, BorderLayout.CENTER);
         mainPanel.add(randomButton, BorderLayout.SOUTH);
+        
+        // Filter games after everything initializes to ensure proper ordering
+        filterGames();
 
         add(mainPanel);
+        
     }
 
     private void loadGames() {
         try {
-            List<String> savedGames = GameStorage.loadGames();
+            List<Game> savedGames = GameStorage.loadGames();
 
-            for (String game : savedGames) {
-                // Ignore invalid entries to prevent adding blank items to the backlog.
-                if (game != null && !game.isBlank()) {
+            for (Game game : savedGames) {
+
+                // Ignore invalid entries
+                if (game != null &&
+                    game.getTitle() != null &&
+                    !game.getTitle().isBlank() &&
+                    game.getCategory() != null) {
+
                     gameListModel.addElement(game);
                 }
             }
@@ -155,9 +235,9 @@ public class MainWindow extends JFrame {
     }
 
     private void saveGames() {
-        List<String> games = new ArrayList<>();
+        List<Game> games = new ArrayList<>();
 
-        // Create a regular list from the Swing model for Gson to serialize.
+        // Copy the games from the Swing model into a regular Java list.
         for (int i = 0; i < gameListModel.getSize(); i++) {
             games.add(gameListModel.getElementAt(i));
         }
@@ -173,5 +253,64 @@ public class MainWindow extends JFrame {
                 JOptionPane.ERROR_MESSAGE
             );
         }
+    }
+
+    private void filterGames() {
+        filteredGameListModel.clear();
+
+        String selectedFilter = (String) filterSelector.getSelectedItem();
+
+        for (int i = 0; i < gameListModel.getSize(); i++) {
+            Game game = gameListModel.getElementAt(i);
+
+            // Show every game when the All Games option is selected.
+            if (selectedFilter.equals("All Games")) {
+                filteredGameListModel.addElement(game);
+            }
+
+            // Otherwise, only show games matching the selected category.
+            else if (game.getCategory().toString().equals(selectedFilter)) {
+                filteredGameListModel.addElement(game);
+            }
+        }
+    }
+
+    private void selectRandomGame() {
+        List<Game> eligibleGames = new ArrayList<>();
+
+        for (int i = 0; i < gameListModel.getSize(); i++) {
+            Game game = gameListModel.getElementAt(i);
+
+            if (game.getCategory() == Game.Category.BACKLOG
+                    && backlogCheckBox.isSelected()) {
+                eligibleGames.add(game);
+            } else if (game.getCategory() == Game.Category.PLAYING
+                    && playingCheckBox.isSelected()) {
+                eligibleGames.add(game);
+            } else if (game.getCategory() == Game.Category.COMPLETED
+                    && completedCheckBox.isSelected()) {
+                eligibleGames.add(game);
+            }
+        }
+
+        if (eligibleGames.isEmpty()) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "No games match your selected categories!",
+                    "No Eligible Games",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        Random random = new Random();
+        Game selectedGame = eligibleGames.get(random.nextInt(eligibleGames.size()));
+
+        JOptionPane.showMessageDialog(
+                this,
+                "Your random game is: " + selectedGame.getTitle(),
+                "Backlog Roulette",
+                JOptionPane.INFORMATION_MESSAGE
+        );
     }
 }
